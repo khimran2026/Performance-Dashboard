@@ -315,6 +315,7 @@ function getActiveTab(){ var b=document.querySelector('.tabBtn.bg-indigo-600'); 
 
 // ===== RENDER =====
 function renderAll(){
+ try {
   var filtered = getFiltered();
   var tab = getActiveTab();
   renderKPI(filtered);
@@ -323,6 +324,9 @@ function renderAll(){
   if(tab==='tickets') renderTickets(filtered, document.getElementById('ticketsFull'));
   if(tab==='rejections') renderRejections(filtered, document.getElementById('rejFull'));
   if(tab==='leaderboard') renderLeaderboard(filtered, document.getElementById('leadFull'));
+ } catch(err){
+   var st=document.getElementById('status'); if(st) st.textContent='Render error: '+err.message;
+ }
 }
 
 // KPI cards (top of overview)
@@ -352,6 +356,7 @@ function renderKPI(filtered){
 // Charts
 var chart1=null, chart2=null;
 function renderCharts(filtered){
+ try {
   // daily aggregation
   var daily={};
   filtered.forEach(function(r){
@@ -399,6 +404,11 @@ function renderCharts(filtered){
 }
 
 // Team Matrix (group by Team)
+ } catch(e){
+   var cm=document.getElementById('charts'); if(cm) cm.innerHTML='<div class="bg-white rounded-xl border border-slate-200 p-5 text-rose-600 text-xs">Chart render error: '+e.message+'</div>';
+ }
+}
+
 function renderMatrix(filtered, mount){
   var teams={};
   filtered.forEach(function(r){
@@ -459,7 +469,7 @@ function renderLeaderboard(filtered, mount){
 // spin animation
 var st=document.createElement('style'); st.textContent='@keyframes spin{to{transform:rotate(360deg)}}'; document.head.appendChild(st);
 
-// kick off
+window.onerror=function(m,s,l,c,e){var st=document.getElementById('status');if(st)st.textContent='JS Error: '+m+' @'+l;};// kick off
 if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded', loadData); } else { loadData(); }
 </script>
 </body>
