@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RIN Pro — Employee Performance Dashboard</title>
+<script src="https://www.gstatic.com/charts/loader.js"></script>
+<style>
+  :root{--bg:#0f172a;--panel:#1e293b;--panel2:#273449;--text:#e2e8f0;--muted:#94a3b8;--accent:#38bdf8;--border:#334155}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;max-width:100%}
+  body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text);padding:10px;width:100%}
+  .wrap{width:100%;max-width:100%}
+  header{margin-bottom:12px;width:100%}
+  h1{font-size:24px;color:var(--accent);font-weight:700}
+  .sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);padding:12px;border-radius:10px;margin-bottom:12px;width:100%}
+  select,input{padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:14px;flex:1;min-width:140px}
+  .seg{display:flex;gap:4px}
+  .seg button{background:var(--panel2);color:var(--text);border:1px solid var(--border);padding:8px 14px;cursor:pointer;border-radius:8px;white-space:nowrap}
+  .seg button.on{background:var(--accent);color:#06283d;font-weight:700}
+  .btn{background:var(--accent);color:#06283d;border:none;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600;white-space:nowrap}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:12px;width:100%}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px}
+  .card b{font-size:24px;color:var(--accent);display:block}
+  .card span{font-size:12px;color:var(--muted)}
+  #chart{background:var(--panel);border-radius:10px;padding:8px;margin-bottom:12px;height:320px;width:100%}
+  .tablewrap{background:var(--panel);border-radius:10px;overflow:auto;width:100%;max-height:60vh}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:9px 12px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+  th{color:var(--muted);text-transform:uppercase;font-size:11px;position:sticky;top:0;background:var(--panel);z-index:2}
+  tbody tr:hover{background:var(--panel2)}
+  .empty{color:var(--muted);text-align:center;padding:20px}
+  .status{color:var(--muted);font-size:12px;margin-bottom:10px}
+  footer{color:var(--muted);font-size:12px;text-align:center;margin-top:12px;width:100%}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>📊 RIN Pro — Employee Performance Dashboard</h1>
+  <div class="sub">প্রত্যেকে নিজের ব্রাউজারে নাম + ডেট ফিল্টার করুন — ১০০+ লোক একসাথে, কোনো কনফ্লিক্ট নাই</div>
+</header>
+
+<div class="status" id="status">লোড হচ্ছে...</div>
+
+<div class="bar">
+  <label>নাম: <select id="name"><option>ALL</option></select></label>
+  <label>টিম: <select id="team"><option>ALL</option></select></label>
+  <label>ডেট: <input type="date" id="date"></label>
+  <div class="seg">
+    <button id="b-d" class="on" onclick="setMode('daily',this)">Daily</button>
+    <button id="b-w" onclick="setMode('weekly',this)">Weekly</button>
+    <button id="b-m" onclick="setMode('monthly',this)">Monthly</button>
+  </div>
+  <button class="btn" onclick="load()">🔄 Load</button>
+  <button class="btn" onclick="exportCsv()">⬇️ CSV</button>
+</div>
+
+<div class="cards" id="cards"></div>
+<div id="chart"></div>
+<div class="tablewrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+
+<footer>RIN Pro Dashboard · Full Screen · 100+ users ready · Data: Imported_Daily_Data (auto)</footer>
+</div>
+
+<script>
+var SHEET_ID = "1UE4TLeHE-yLiZqy0iS1Ilyve3U55P42Q3zHL9-J8CiM";
+var GID = "2031985796";
+var ALL = [];
+var HEADER = [];
+var mode = 'daily';
+
+function loadData(){
+  var s = document.createElement('script');
+  s.src = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/gviz/tq?tqx=out:json-in-script&tqx=callback:onDashboardData&gid=" + GID;
+  s.onerror = function(){ document.getElementById('status').textContent = "ডেটা লোড এরর: নেটওয়ার্ক বা শিট প্রাইভেট"; };
+  document.body.appendChild(s);
+}
+
+function onDashboardData(resp){
+  try {
+    var cols = resp.table.cols;
+    HEADER = cols.map(function(c){ return c.label || ''; });
+    ALL = resp.table.rows.map(function(r){
+      return r.c.map(function(cell){ return (cell && cell.v !== null && cell.v !== undefined) ? cell.v : ''; });
+    });
+    var names = Array.from(new Set(ALL.map(function(r){ return r[1]; }))).sort();
+    var teams = Array.from(new Set(ALL.map(function(r){ return r[2]; }))).sort();
+    var ns = document.getElementById('name');
+    names.forEach(function(n){ var o=document.createElement('option'); o.value=n; o.textContent=n; ns.appendChild(o); });
+    var ts = document.getElementById('team');
+    teams.forEach(function(t){ var o=document.createElement('option'); o.value=t; o.textContent=t; ts.appendChild(o); });
+    document.getElementById('date').value = new Date().toISOString().slice(0,10);
+    document.getElementById('status').textContent = "✅ " + ALL.length + " রেকর্ড লোড হয়েছে (" + new Date().toLocaleString() + ")";
+    document.querySelector('#tbl thead').innerHTML = '<tr>' + HEADER.map(function(h){ return '<th>'+h+'</th>'; }).join('') + '</tr>';
+    load();
+  } catch(e){
+    document.getElementById('status').textContent = "ডেটা প্রসেস এরর: " + e.message;
+  }
+}
+
+function setMode(m,btn){
+  mode = m;
+  ['b-d','b-w','b-m'].forEach(function(id){ document.getElementById(id).classList.remove('on'); });
+  btn.classList.add('on');
+}
+
+function inRange(d, target){
+  var t = new Date(target);
+  var start, end;
+  if(mode === 'daily'){ start = new Date(t); end = new Date(t); end.setDate(end.getDate()+1); }
+  else if(mode === 'weekly'){ start = new Date(t); start.setDate(start.getDate()-6); end = new Date(t); end.setDate(end.getDate()+1); }
+  else { start = new Date(t.getFullYear(), t.getMonth(), 1); end = new Date(t.getFullYear(), t.getMonth()+1, 1); }
+  return d >= start && d < end;
+}
+
+function load(){
+  if(!ALL.length) return;
+  var name = document.getElementById('name').value;
+  var team = document.getElementById('team').value;
+  var date = document.getElementById('date').value;
+  var filtered = ALL.filter(function(r){
+    var d = new Date(r[0]);
+    if(!inRange(d, date)) return false;
+    if(name !== 'ALL' && r[1] !== name) return false;
+    if(team !== 'ALL' && r[2] !== team) return false;
+    return true;
+  });
+  render(filtered);
+}
+
+function render(rows){
+  var sqm=0, cr=0, es=0, ec=0;
+  rows.forEach(function(r){
+    sqm += parseFloat(r[7]) || 0;
+    cr  += parseFloat(r[9]) || 0;
+    var e = parseFloat(String(r[10]).replace('%',''));
+    if(!isNaN(e)){ es += e; ec++; }
+  });
+  document.getElementById('cards').innerHTML = [
+    card(rows.length, 'Records'),
+    card(sqm.toFixed(1) + ' m²', 'Total SQM'),
+    card(cr.toFixed(2), 'Credits'),
+    card(ec ? (es/ec).toFixed(1) + '%' : '—', 'Avg Efficiency')
+  ].join('');
+
+  var body = document.querySelector('#tbl tbody');
+  if(!rows.length){
+    body.innerHTML = '<tr><td class="empty" colspan="' + HEADER.length + '">কোনো ডেটা মেলেনি</td></tr>';
+  } else {
+    body.innerHTML = rows.slice(0,500).map(function(r){ return '<tr>' + r.map(function(c){ return '<td>'+c+'</td>'; }).join('') + '</tr>'; }).join('');
+  }
+  drawChart(rows);
+}
+
+function card(v,l){ return '<div class="card"><b>'+v+'</b><span>'+l+'</span></div>'; }
+
+function drawChart(rows){
+  if(!rows.length || !window.google || !google.visualization){ document.getElementById('chart').innerHTML = '<div class="empty">চার্টের ডেটা নাই</div>'; return; }
+  var dt = google.visualization.arrayToDataTable([['Name','Efficiency %']].concat(
+    rows.map(function(r){ var e = parseFloat(String(r[10]).replace('%','')) || 0; return [r[1], e]; })
+  ));
+  var ch = new google.visualization.ColumnChart(document.getElementById('chart'));
+  ch.draw(dt, {title:'Efficiency by Record',legend:'none',backgroundColor:'#1e293b',colors:['#38bdf8'],hAxis:{textStyle:{color:'#94a3b8'}},vAxis:{textStyle:{color:'#94a3b8'}}});
+}
+
+function exportCsv(){
+  var name = document.getElementById('name').value;
+  var team = document.getElementById('team').value;
+  var date = document.getElementById('date').value;
+  var rows = ALL.filter(function(r){
+    var d = new Date(r[0]);
+    if(!inRange(d, date)) return false;
+    if(name !== 'ALL' && r[1] !== name) return false;
+    if(team !== 'ALL' && r[2] !== team) return false;
+    return true;
+  });
+  var csv = [HEADER.join(',')].concat(rows.map(function(r){ return r.join(','); })).join('\n');
+  var blob = new Blob([csv], {type:'text/csv'});
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'rin_dashboard_' + name + '_' + date + '.csv'; a.click();
+}
+
+google.charts.load('current', {packages:['corechart']});
+google.charts.setOnLoadCallback(function(){ /* chart lib ready */ });
+loadData();
+</script>
+</body>
+</html>
