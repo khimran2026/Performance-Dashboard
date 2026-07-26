@@ -72,12 +72,6 @@ var HEADER = [];
 var mode = 'daily';
 
 function loadData(){
-  // gviz always calls google.visualization.Query.setResponse() regardless of callback param,
-  // so alias it to our handler.
-  window.google = window.google || {};
-  window.google.visualization = window.google.visualization || {};
-  window.google.visualization.Query = window.google.visualization.Query || {};
-  window.google.visualization.Query.setResponse = onDashboardData;
   var s = document.createElement('script');
   s.src = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/gviz/tq?tqx=out:json-in-script&gid=" + GID;
   s.onerror = function(){ document.getElementById('status').textContent = "ডেটা লোড এরর: নেটওয়ার্ক বা শিট প্রাইভেট"; };
@@ -189,8 +183,11 @@ function exportCsv(){
 }
 
 google.charts.load('current', {packages:['corechart']});
-google.charts.setOnLoadCallback(function(){ /* chart lib ready */ });
-loadData();
+google.charts.setOnLoadCallback(function(){
+  // charts + google.visualization now defined — hook setResponse AFTER, so it isn't overwritten
+  window.google.visualization.Query.setResponse = onDashboardData;
+  loadData();
+});
 </script>
 </body>
 </html>
